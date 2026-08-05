@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from app.core.config import settings
+
 router = APIRouter()
 
 
@@ -7,6 +9,6 @@ router = APIRouter()
 def health():
     return {
         "status": "healthy",
-        "service": "Enterprise Multi-Agent RAG Customer Support Platform",
-        "version": "0.1.0"
+        "application": settings.app_name,
+        "version": settings.app_version,
     }

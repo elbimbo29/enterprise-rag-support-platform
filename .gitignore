@@ -40,3 +40,5 @@ build/
 
 # Jupyter
 .ipynb_checkpoints/
+
+data/embeddings/

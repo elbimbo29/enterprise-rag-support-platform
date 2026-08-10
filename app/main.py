@@ -5,6 +5,11 @@ from app.core.config import settings
 from app.api.v1.router import api_router
 from app.core.lifespan import lifespan
 from app.core.exceptions import register_exception_handlers
+from app.api.v1.routes.chat import router as chat_router
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from app.core.exceptions import LLMServiceError
 
 configure_logging()
 
@@ -16,6 +21,7 @@ app = FastAPI(
 )
 register_exception_handlers(app)
 app.include_router(api_router)
+app.include_router(chat_router)
 
 
 @app.get("/", tags=["Root"])
@@ -26,7 +32,24 @@ def root():
         "message": "Welcome to Enterprise Multi-Agent RAG Customer Support Platform"
     }
 
+@app.exception_handler(LLMServiceError)
+async def llm_service_exception_handler(
+    request: Request,
+    exc: LLMServiceError,
+) -> JSONResponse:
+    """
+    Convert an LLM service failure into a safe HTTP response.
 
+    Technical details remain in the server logs while the
+    client receives a controlled application-level message.
+    """
+
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": str(exc),
+        },
+    )
 
 logger = logging.getLogger(__name__)
 logger.info("Starting Enterprise Multi-Agent RAG Customer Support Platform")

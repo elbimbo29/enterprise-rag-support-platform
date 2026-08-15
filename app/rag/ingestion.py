@@ -169,3 +169,37 @@ class IngestionService:
         )
 
         return len(chunks)
+
+# ============================================================
+# Development Entry Point
+# ============================================================
+
+import asyncio
+
+
+async def main() -> None:
+    """
+    Run the document ingestion pipeline.
+    """
+
+    embedding_service = EmbeddingService()
+
+    vector_store = VectorStore()
+
+    ingestion_service = IngestionService(
+        embedding_service=embedding_service,
+        vector_store=vector_store,
+    )
+
+    chunks_ingested = await ingestion_service.ingest_document(
+        "data/documents/refund-policy.txt"
+    )
+
+    print(
+        f"INGESTION COMPLETE\n"
+        f"Chunks ingested: {chunks_ingested}"
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

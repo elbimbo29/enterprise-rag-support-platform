@@ -10,7 +10,9 @@ Responsibilities:
     - Initialize the local Chroma vector database.
     - Create or retrieve the document collection.
     - Store document chunks and embeddings.
-    - Provide a semantic search interface.
+    - Provide semantic search interfaces.
+    - Preserve chunk metadata for evaluation and provenance.
+    - Expose vector distance for retrieval analysis.
 
 Architecture Position:
 
@@ -29,11 +31,12 @@ Architecture Position:
       Retriever
 
 Design Principle:
-    The vector store is responsible for persistence and
-    similarity search. It should not contain LLM logic.
+    The vector store is responsible for persistence,
+    similarity search, and document metadata.
 
 Sprint:
     Sprint 3 – Retrieval-Augmented Generation
+    RAG Evaluation – Phase 1
 ============================================================
 """
 
@@ -57,14 +60,6 @@ class VectorStore:
     ) -> None:
         """
         Initialize the local Chroma vector store.
-
-        Args:
-            persist_directory:
-                Directory where Chroma stores its data.
-
-            collection_name:
-                Name of the collection containing our
-                document chunks.
         """
 
         self.client = chromadb.PersistentClient(
@@ -88,12 +83,8 @@ class VectorStore:
         """
         Store document chunks and their embeddings.
 
-        Args:
-            chunks:
-                Text chunks produced by the chunker.
-
-            embeddings:
-                Embedding vector corresponding to each chunk.
+        Chunk IDs are 1-based so they correspond directly
+        with the chunk numbers used by the evaluation dataset.
         """
 
         if len(chunks) != len(embeddings):
@@ -105,7 +96,14 @@ class VectorStore:
             return
 
         ids = [
-            f"chunk-{index}"
+            f"chunk-{index + 1}"
+            for index in range(len(chunks))
+        ]
+
+        metadatas = [
+            {
+                "chunk_id": index + 1,
+            }
             for index in range(len(chunks))
         ]
 
@@ -113,6 +111,7 @@ class VectorStore:
             ids=ids,
             documents=chunks,
             embeddings=embeddings,
+            metadatas=metadatas,
         )
 
         logger.info(
@@ -128,15 +127,35 @@ class VectorStore:
         """
         Search for the most semantically similar chunks.
 
-        Args:
-            query_embedding:
-                Embedding vector representing the user's query.
+        This method preserves the existing interface used
+        by the current RAG generation pipeline.
+        """
 
-            top_k:
-                Maximum number of chunks to return.
+        results = self.search_with_metadata(
+            query_embedding=query_embedding,
+            top_k=top_k,
+        )
+
+        return [
+            result["content"]
+            for result in results
+        ]
+
+    def search_with_metadata(
+        self,
+        query_embedding: list[float],
+        top_k: int = 3,
+    ) -> list[dict]:
+        """
+        Search for relevant chunks while preserving metadata
+        and vector distance information.
 
         Returns:
-            The most relevant document chunks.
+            A list containing:
+
+                - chunk_id
+                - content
+                - distance
         """
 
         if top_k <= 0:
@@ -147,13 +166,50 @@ class VectorStore:
         results = self.collection.query(
             query_embeddings=[query_embedding],
             n_results=top_k,
+            include=[
+                "documents",
+                "metadatas",
+                "distances",
+            ],
         )
 
-        documents = results.get("documents", [[]])[0]
+        documents = results.get(
+            "documents",
+            [[]],
+        )[0]
+
+        metadatas = results.get(
+            "metadatas",
+            [[]],
+        )[0]
+
+        distances = results.get(
+            "distances",
+            [[]],
+        )[0]
+
+        retrieved_results = []
+
+        for document, metadata, distance in zip(
+            documents,
+            metadatas,
+            distances,
+        ):
+            chunk_id = metadata.get(
+                "chunk_id"
+            )
+
+            retrieved_results.append(
+                {
+                    "chunk_id": int(chunk_id),
+                    "content": document,
+                    "distance": distance,
+                }
+            )
 
         logger.info(
             "Vector search returned %d chunks.",
-            len(documents),
+            len(retrieved_results),
         )
 
-        return documents
+        return retrieved_results

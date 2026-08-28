@@ -1,4 +1,3 @@
-
 """
 ============================================================
 Retrieval Evaluation Metric Tests
@@ -12,7 +11,7 @@ Sprint:
 ============================================================
 """
 
-from retrieval_eval import calculate_recall_at_k
+from tests.evals.retrieval_eval import calculate_recall_at_k
 
 
 def main() -> None:

@@ -1,4 +1,3 @@
-
 """
 ============================================================
 Golden Dataset Test
@@ -11,7 +10,7 @@ Sprint:
 ============================================================
 """
 
-from golden_dataset import GOLDEN_DATASET
+from tests.evals.golden_dataset import GOLDEN_DATASET
 
 
 def main() -> None:
